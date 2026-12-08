@@ -19,6 +19,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 from .data import ROOT
@@ -42,6 +43,10 @@ def merge(adapter_dir: str, out_dir: str, model_id: str = "Qwen/Qwen3-0.6B") -> 
 def llama_tools() -> dict:
     """Find convert_hf_to_gguf.py, llama-quantize and llama-server; explain how to get them if missing."""
     found = {"quantize": shutil.which("llama-quantize"), "server": shutil.which("llama-server")}
+    suffix = ".exe" if platform.system() == "Windows" else ""
+    for key, name in (("quantize", "llama-quantize"), ("server", "llama-server")):
+        if not found[key]:
+            found[key] = next((str(p) for p in (ROOT / ".llama-bin").rglob(name + suffix)), None)
     src = Path(os.environ.get("LLAMA_CPP_DIR", ROOT / ".llama.cpp"))
     conv = src / "convert_hf_to_gguf.py"
     found["convert"] = str(conv) if conv.exists() else None
@@ -63,6 +68,17 @@ def fetch_converter(dest: Path | None = None) -> Path:
 
 def fetch_binaries() -> dict:
     """Linux/Colab: download the prebuilt CPU build of the pinned tag (no compile)."""
+    if platform.system() == "Windows":
+        dest = ROOT / ".llama-bin"
+        dest.mkdir(exist_ok=True)
+        archive = dest / "llama.zip"
+        url = (f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/"
+               f"llama-{LLAMA_TAG}-bin-win-cpu-x64.zip")
+        urllib.request.urlretrieve(url, archive)
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(dest)
+        found = llama_tools()
+        return {k: found[k] for k in ("quantize", "server")}
     if platform.system() != "Linux":
         raise RuntimeError("on macOS: `brew install llama.cpp` (ships llama-quantize and llama-server)")
     dest = ROOT / ".llama-bin"

@@ -1,0 +1,8 @@
+{
+ "source": "Lab21_Colab_Results.zip",
+ "source_zip_sha256": "25a976d5cefdd46a95675dcb0e24749527de3103125d989c277a564079afe6f4",
+ "imported_at": "2026-12-08T16:54:11.008850+07:00",
+ "primary_run": "Colab Tesla T4; original trial JSON and metrics preserved",
+ "windows_run": "out/windows-run (separate run; export stopped on Windows text encoding)",
+ "large_artifacts": "Colab Drive backup; not present locally and not replaced by Windows weights"
+}

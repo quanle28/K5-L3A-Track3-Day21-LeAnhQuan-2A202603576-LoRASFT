@@ -56,7 +56,7 @@ dev = [t for t in data.load_tasks() if t["split"] == "dev"]
 pick = lambda c: [t for t in dev if t["contract"] == c][: a.limit] if a.limit else [t for t in dev if t["contract"] == c]
 
 runs = []
-base = HFBackend()
+base = HFBackend(model_id=a.model)
 for mode in ["zero", "few"] + (["many"] if a.many else []):
     runs.append(("base", a.trained, mode, base))
 runs.append(("base", other, "few", base))
@@ -79,7 +79,7 @@ try:
 except ImportError:
     pass
 
-adapted = HFBackend(adapter=str(ROOT / a.adapter))
+adapted = HFBackend(model_id=a.model, adapter=str(ROOT / a.adapter))
 for c, mode in ((a.trained, "zero"), (other, "few")):
     banner(f"adapted · {c} · {mode}")
     r = evaluate.run(adapted, pick(c), c, mode=mode, k=a.k, temperature=a.temperature, batch_size=a.batch, label=a.label)

@@ -1,0 +1,85 @@
+{
+ "created_at": "2026-12-08T15:14:06.569351+07:00",
+ "selection": "first 20 dev tasks in the provided file, fixed before evaluation",
+ "task_ids": {
+  "tool": [
+   "A-0019",
+   "A-0021",
+   "A-0022",
+   "A-0035",
+   "A-0036",
+   "A-0044",
+   "A-0049",
+   "A-0053",
+   "A-0056",
+   "A-0057",
+   "A-0058",
+   "A-0065",
+   "A-0067",
+   "A-0075",
+   "A-0078",
+   "A-0079",
+   "A-0080",
+   "A-0082",
+   "A-0084",
+   "A-0087"
+  ],
+  "sql": [
+   "B-0005",
+   "B-0008",
+   "B-0020",
+   "B-0026",
+   "B-0038",
+   "B-0039",
+   "B-0056",
+   "B-0069",
+   "B-0080",
+   "B-0081",
+   "B-0087",
+   "B-0091",
+   "B-0092",
+   "B-0105",
+   "B-0110",
+   "B-0111",
+   "B-0122",
+   "B-0129",
+   "B-0151",
+   "B-0158"
+  ]
+ },
+ "family_counts": {
+  "tool": {
+   "lookup": 4,
+   "notify": 4,
+   "ticket": 3,
+   "cancel": 3,
+   "reassign_notify": 3,
+   "reassign": 3
+  },
+  "sql": {
+   "free_reefer": 1,
+   "top_customers": 5,
+   "cold_late": 5,
+   "customer_ships": 3,
+   "due_before": 4,
+   "avg_weight_city": 2
+  }
+ },
+ "k": 3,
+ "temperature": 0.7,
+ "train_seed": 21,
+ "base_prompts": [
+  "zero",
+  "few"
+ ],
+ "adapted_prompt": "zero",
+ "regression_prompt": "few",
+ "adapter_selection": "final epoch; no selection by loss or dev score",
+ "export": [
+  "f16",
+  "Q8_0",
+  "Q4_K_M"
+ ],
+ "training": "all 1040 tool decision rows, one epoch, r=16 alpha=32 all-linear lr=2e-4, effective batch 8; automatic CUDA precision",
+ "runtime_gpu": "Tesla T4"
+}

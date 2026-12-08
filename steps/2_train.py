@@ -31,12 +31,16 @@ ap.add_argument("--data", help="free track: your dataset (JSONL path or hf:<name
 ap.add_argument("--model", default="Qwen/Qwen3-0.6B", help="free track: any HF chat model (keep it small)")
 ap.add_argument("--mask", default="last", choices=["last", "all-assistant"])
 ap.add_argument("--max-length", type=int, default=1536)
+ap.add_argument("--selective-loss", action="store_true", help="reduce VRAM: compute logits only where next-token labels carry loss")
+ap.add_argument("--base-dtype", default="auto", choices=["auto", "float16"], help="optional fp16 frozen base on small CUDA cards; trainable LoRA remains fp32")
+ap.add_argument("--precision", default="auto", choices=["auto", "fp32"])
 a = ap.parse_args()
 
 target = a.target if a.target == "all-linear" else a.target.split(",")
 cfg = Config(contracts=tuple(a.contracts), r=a.r, alpha=a.alpha, lr=a.lr, epochs=a.epochs, target_modules=target,
              out=a.out + ("-smoke" if a.smoke else ""), batch_size=a.batch, max_rows=32 if a.smoke else None,
-             data=a.data, mask=a.mask, model_id=a.model, max_length=a.max_length)
+             data=a.data, mask=a.mask, model_id=a.model, max_length=a.max_length, selective_loss=a.selective_loss,
+             base_dtype=a.base_dtype, precision=a.precision)
 banner(f"train {a.data or cfg.contracts} · r={cfg.r} α={cfg.alpha} lr={cfg.lr} epochs={cfg.epochs} → {cfg.out}")
 meta = train(cfg)
 print(f"\nrows {meta['dataset']['rows']} · supervised {meta['dataset']['supervised_share']:.1%} of tokens · "

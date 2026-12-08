@@ -39,6 +39,9 @@ class Config:
     out: str = "adapters/n21-lora"
     data: str | None = None                # free track: your own dataset (JSONL / hf:…); None = LogiX pool
     mask: str = "last"                     # free track: "last" (one row per assistant turn) | "all-assistant"
+    selective_loss: bool = False           # same masked CE, project only positions with supervised next tokens
+    base_dtype: str = "auto"               # optional float16 frozen base for small CUDA cards; LoRA stays fp32
+    precision: str = "auto"                # fp32 can be faster than AMP on GPUs without Tensor Cores
 
 
 def build_dataset(tok, cfg: Config):
@@ -108,14 +111,34 @@ class Collator:
         return {"input_ids": ids, "labels": lab, "attention_mask": att}
 
 
+def selective_causal_loss(model, inputs):
+    """Project only supervised next-token positions; preserve the ordinary masked causal CE."""
+    import torch
+    inputs = dict(inputs)
+    labels = inputs.pop("labels")
+    positions = (labels[:, 1:] != IGNORE).any(dim=0).nonzero(as_tuple=True)[0]
+    if not positions.numel():
+        raise ValueError("batch has no supervised next-token labels")
+    outputs = model(**inputs, logits_to_keep=positions)
+    targets = labels[:, positions + 1]
+    loss = torch.nn.functional.cross_entropy(
+        outputs.logits.float().reshape(-1, outputs.logits.shape[-1]), targets.reshape(-1),
+        ignore_index=IGNORE)
+    return loss, outputs
+
+
 def train(cfg: Config) -> dict:
     import torch
     from peft import LoraConfig, get_peft_model
-    from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainerCallback, TrainingArguments
+    from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainerCallback, TrainingArguments, set_seed
 
     from .device import pick
 
     dev = pick()
+    if cfg.precision == "fp32":
+        dev.precision = "fp32"
+        dev.note += "; training precision explicitly overridden to fp32"
+    set_seed(cfg.seed)
     print(f"device: {dev.note}")
     tok = AutoTokenizer.from_pretrained(cfg.model_id)
     if tok.pad_token_id is None:
@@ -124,6 +147,12 @@ def train(cfg: Config) -> dict:
     print(f"dataset: {json.dumps(report)}")
 
     load_dtype = torch.bfloat16 if dev.precision == "bf16" else torch.float32   # fp16 AMP wants fp32 masters
+    if cfg.base_dtype == "float16":
+        if dev.device != "cuda":
+            raise ValueError("float16 base weights require CUDA")
+        if cfg.precision == "fp32":
+            raise ValueError("float16 base requires mixed precision")
+        load_dtype = torch.float16
     model = AutoModelForCausalLM.from_pretrained(cfg.model_id, dtype=load_dtype)
     model.config.use_cache = False
     lcfg = LoraConfig(r=cfg.r, lora_alpha=cfg.alpha, lora_dropout=cfg.dropout,
@@ -145,19 +174,30 @@ def train(cfg: Config) -> dict:
     class Log(TrainerCallback):
         def on_log(self, args, state, control, logs=None, **kw):
             if logs and "loss" in logs:
-                log.append({"step": state.global_step, "loss": round(logs["loss"], 4)})
+                if not math.isfinite(float(logs["loss"])):
+                    raise FloatingPointError("non-finite training loss")
+                log.append({"step": state.global_step, "loss": round(logs["loss"], 4),
+                            "grad_norm": float(logs["grad_norm"]) if "grad_norm" in logs else None})
                 eta = (time.time() - t0) / max(1, state.global_step) * (steps - state.global_step)
                 print(f"  step {state.global_step}/{steps}  loss {logs['loss']:.4f}  eta {eta / 60:.1f} min", flush=True)
 
     args = TrainingArguments(
         output_dir=str(ROOT / cfg.out / "_ckpt"), per_device_train_batch_size=bs,
         gradient_accumulation_steps=accum, learning_rate=cfg.lr, num_train_epochs=cfg.epochs,
-        lr_scheduler_type="cosine", warmup_steps=cfg.warmup_steps, logging_steps=5, save_strategy="no",
+        lr_scheduler_type="cosine", warmup_steps=cfg.warmup_steps, logging_steps=1, save_strategy="no",
         report_to=[], seed=cfg.seed, bf16=dev.precision == "bf16", fp16=dev.precision == "fp16",
         use_cpu=dev.device == "cpu", remove_unused_columns=False, dataloader_pin_memory=False,
     )
-    trainer = Trainer(model=model, args=args, train_dataset=ds, data_collator=Collator(tok.pad_token_id),
+    class MaskedTrainer(Trainer):
+        def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
+            loss, outputs = selective_causal_loss(model, inputs)
+            return (loss, outputs) if return_outputs else loss
+
+    trainer_cls = MaskedTrainer if cfg.selective_loss else Trainer
+    trainer = trainer_cls(model=model, args=args, train_dataset=ds, data_collator=Collator(tok.pad_token_id),
                       callbacks=[Log()])
+    if cfg.selective_loss:
+        trainer.model_accepts_loss_kwargs = False
     t0 = time.time()
     trainer.train()
     wall = time.time() - t0

@@ -1,0 +1,17 @@
+{
+ "url": "https://drive.google.com/drive/folders/1AovOazA2yl7w5R0uLqQkpgbdzrGe1F3Y",
+ "checked_at": "2026-12-08T16:58:00.673542+07:00",
+ "status": 200,
+ "final_url": "https://drive.google.com/drive/folders/1AovOazA2yl7w5R0uLqQkpgbdzrGe1F3Y",
+ "title": [
+  "Lab21-LeAnhQuan - Google Drive"
+ ],
+ "expected_names_visible": {
+  "Lab21-LeAnhQuan": true,
+  "adapters": true,
+  "out": true,
+  "results": true,
+  "submission": true
+ },
+ "anonymous_folder_visible": true
+}

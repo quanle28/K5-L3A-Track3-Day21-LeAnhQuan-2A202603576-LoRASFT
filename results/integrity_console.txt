@@ -1,0 +1,53 @@
+{
+ "status": "passed",
+ "checks": {
+  "base-sql-few": {
+   "tasks": 20,
+   "trials": 60,
+   "solved": 18,
+   "total_tokens": 30284
+  },
+  "base-tool-few": {
+   "tasks": 20,
+   "trials": 60,
+   "solved": 22,
+   "total_tokens": 243589
+  },
+  "base-tool-zero": {
+   "tasks": 20,
+   "trials": 60,
+   "solved": 11,
+   "total_tokens": 105308
+  },
+  "adapted-sql-few": {
+   "tasks": 20,
+   "trials": 60,
+   "solved": 18,
+   "total_tokens": 30664
+  },
+  "adapted-tool-zero": {
+   "tasks": 20,
+   "trials": 60,
+   "solved": 59,
+   "total_tokens": 183155
+  },
+  "export-n21-f16": {
+   "tasks": 20,
+   "trials": 60,
+   "solved": 60,
+   "total_tokens": 183144
+  },
+  "export-n21-Q4_K_M": {
+   "tasks": 20,
+   "trials": 60,
+   "solved": 58,
+   "total_tokens": 183166
+  },
+  "export-n21-Q8_0": {
+   "tasks": 20,
+   "trials": 60,
+   "solved": 60,
+   "total_tokens": 183144
+  }
+ }
+}
